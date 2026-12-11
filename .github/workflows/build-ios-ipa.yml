@@ -1,0 +1,42 @@
+name: build-ios-ipa
+
+# 巨魔（TrollStore）用：未签名 ipa，不碰证书
+on:
+  workflow_dispatch:
+    inputs:
+      flutter:
+        description: Flutter 版本（3.29.3 自带 Dart 3.7.2，正好满足项目要求）
+        default: '3.29.3'
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      # main 只有文档，源码在 95eb765 被删；5369c04 是最后一个带代码的提交
+      - name: 切到含源码的提交
+        run: |
+          git fetch --unshallow || true
+          git checkout 5369c04fb7d99f86415bf948829628456a432b16
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ inputs.flutter }}
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign
+
+      - name: 打成 ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qryX BilldDesk.ipa Payload
+          ls -lh BilldDesk.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BilldDesk-unsigned-ipa
+          path: BilldDesk.ipa
